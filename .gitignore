@@ -1,0 +1,9 @@
+build/
+.deps/
+libs/
+assets/models/
+*.apk
+*.idsig
+local.properties
+.idea/
+*.iml
