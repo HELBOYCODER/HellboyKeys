@@ -174,6 +174,12 @@ struct KeyboardMiniPreview: View {
             fill = accent
             foreground = HellboyTheme.onAccent
         }
+        let adjusted: CGFloat
+        if spec.style == .letter {
+            adjusted = spec.title.count > 1 ? fontSize * 0.74 : fontSize * scale
+        } else {
+            adjusted = spec.title.count > 1 ? min(fontSize * scale * 0.62, 13) : fontSize * scale * 0.78
+        }
         return ZStack {
             RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(fill)
             if let image = spec.systemImage {
@@ -181,12 +187,6 @@ struct KeyboardMiniPreview: View {
                     .font(.system(size: fontSize * scale * 0.85, weight: .semibold))
                     .foregroundColor(foreground)
             } else {
-                let adjusted: CGFloat
-                if spec.style == .letter {
-                    adjusted = spec.title.count > 1 ? fontSize * 0.74 : fontSize * scale
-                } else {
-                    adjusted = spec.title.count > 1 ? min(fontSize * scale * 0.62, 13) : fontSize * scale * 0.78
-                }
                 Text(spec.title)
                     .font(.system(size: adjusted, weight: spec.style == .letter ? .regular : .semibold))
                     .foregroundColor(foreground)
