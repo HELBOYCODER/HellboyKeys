@@ -29,6 +29,54 @@ jobs:
           swift --version
           sw_vers
 
+      - name: Cache tinyasr Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/tinyasr/target
+            ~/.cargo/registry
+          key: tinyasr-ios-${{ runner.os }}-${{ hashFiles('vendor/tinyasr/Cargo.toml', 'vendor/tinyasr/Cargo.lock', 'vendor/tinyasr/src/**/*.rs') }}
+
+      - name: Build tinyasr static library for aarch64-apple-ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          fi
+          rustc --version
+          cargo --version
+          rustup target add aarch64-apple-ios
+          cd vendor/tinyasr
+          cargo build --release --target aarch64-apple-ios --features c-api
+          mkdir -p ../libtinyasr
+          cp target/aarch64-apple-ios/release/libtinyasr.a ../libtinyasr/libtinyasr.a
+          ls -lh ../libtinyasr/libtinyasr.a
+          file ../libtinyasr/libtinyasr.a
+          nm -gU ../libtinyasr/libtinyasr.a | grep -q "_tinyasr_load"
+          echo "tinyasr static library built with C API symbols."
+
+      - name: Fetch and verify bundled models (en-fa + Silero VAD)
+        shell: bash
+        run: |
+          set -euo pipefail
+          DL="$RUNNER_TEMP/tinyasr-models"
+          mkdir -p "$DL" VendoredModels
+          cd "$DL"
+          # Release mirror of aminghaseminia/telegram-offline-asr-tinyasr v0.1.0
+          # (GPL-3.0-or-later). Hashes match models/SHA256SUMS-models.txt in that repo.
+          curl -fL --retry 3 -o en-fa.tzf.gz "https://github.com/aminghaseminia/telegram-offline-asr-tinyasr/releases/download/v0.1.0/en-fa.tzf.gz"
+          curl -fL --retry 3 -o silero_vad.onnx.gz "https://github.com/aminghaseminia/telegram-offline-asr-tinyasr/releases/download/v0.1.0/silero_vad.onnx.gz"
+          echo "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411  en-fa.tzf.gz" | shasum -a 256 -c -
+          echo "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13  silero_vad.onnx.gz" | shasum -a 256 -c -
+          gunzip -c en-fa.tzf.gz > "$GITHUB_WORKSPACE/VendoredModels/en-fa.tzf"
+          gunzip -c silero_vad.onnx.gz > "$GITHUB_WORKSPACE/VendoredModels/silero_vad.onnx"
+          cd "$GITHUB_WORKSPACE/VendoredModels"
+          echo "35464d05b0f542c898a1194fb7d5abcb99f2743760abcf4dc48934e08a0583c8  en-fa.tzf" | shasum -a 256 -c -
+          echo "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31  silero_vad.onnx" | shasum -a 256 -c -
+          ls -lh
+
       - name: Install XcodeGen (if missing)
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
@@ -70,7 +118,7 @@ jobs:
             build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/xcodebuild.log"
 
-      - name: Verify app, keyboard extension and Live Island extension
+      - name: Verify app, keyboard extension, Live Island extension and tinyasr
         shell: bash
         run: |
           set -euo pipefail
@@ -101,6 +149,25 @@ jobs:
             file "$bin"
             file "$bin" | grep -q "arm64"
           done
+
+          echo "== Bundled tinyasr models =="
+          check_model() {
+            local name="$1" expected="$2"
+            if [ ! -f "$APP/$name" ]; then
+              echo "::error::Missing bundled model: $APP/$name"
+              exit 1
+            fi
+            ls -l "$APP/$name"
+            echo "$expected  $APP/$name" | shasum -a 256 -c -
+          }
+          check_model en-fa.tzf 35464d05b0f542c898a1194fb7d5abcb99f2743760abcf4dc48934e08a0583c8
+          check_model silero_vad.onnx f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31
+
+          echo "== tinyasr symbols linked into HellboyKeysApp =="
+          nm -gU "$APP/HellboyKeysApp" | grep -E "_tinyasr_(version|load|free|set_threads|file_new|file_next|file_lang|file_progress|file_free)$" || true
+          nm -gU "$APP/HellboyKeysApp" | grep -q "_tinyasr_load$"
+          nm -gU "$APP/HellboyKeysApp" | grep -q "_tinyasr_file_new$"
+          nm -gU "$APP/HellboyKeysApp" | grep -q "_tinyasr_file_next$"
 
           echo "== App Info.plist =="
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
@@ -141,7 +208,7 @@ jobs:
 
           echo "== IPA =="
           ls -lh "$IPA"
-          unzip -l "$IPA" | head -50
+          unzip -l "$IPA" | head -60
           shasum -a 256 "$IPA" | tee "$RUNNER_TEMP/ipa.sha256"
 
           SIZE_BYTES=$(stat -f%z "$IPA")
