@@ -4,9 +4,9 @@ import Network
 /// Fetches the latest text/reason from the host app's loopback server.
 /// The completion handler is always called on the main queue.
 enum ResultClient {
-    static func fetch(_ completion: @escaping (String?) -> Void) {
+    static func fetch(_ completion: @escaping @MainActor (String?) -> Void) {
         guard let port = NWEndpoint.Port(rawValue: HellboyFlowIPC.loopbackPort) else {
-            DispatchQueue.main.async { completion(nil) }
+            Task { @MainActor in completion(nil) }
             return
         }
 
@@ -20,9 +20,7 @@ enum ResultClient {
             connection.cancel()
             let cleaned = text?.trimmingCharacters(in: .whitespacesAndNewlines)
             let value = (cleaned?.isEmpty ?? true) ? nil : cleaned
-            DispatchQueue.main.async {
-                completion(value)
-            }
+            Task { @MainActor in completion(value) }
         }
 
         func receive() {

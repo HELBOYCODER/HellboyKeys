@@ -421,7 +421,7 @@ final class KeyboardViewController: UIInputViewController {
         guard let url = URL(string: "\(HellboyFlowIPC.urlScheme)://voice") else { return }
         setStatus("در حال باز کردن برنامه…")
         extensionContext?.open(url) { [weak self] success in
-            DispatchQueue.main.async {
+            Task { @MainActor in
                 guard let self else { return }
                 if success {
                     self.setStatus("برنامه باز شد؛ دوباره میکروفون را بزن")
@@ -436,10 +436,12 @@ final class KeyboardViewController: UIInputViewController {
         let token = UUID()
         timeoutToken = token
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
-            guard let self, self.timeoutToken == token, self.mode == .processing else { return }
-            self.mode = .idle
-            self.setStatus("پاسخی از برنامه نرسید")
-            self.render()
+            Task { @MainActor in
+                guard let self, self.timeoutToken == token, self.mode == .processing else { return }
+                self.mode = .idle
+                self.setStatus("پاسخی از برنامه نرسید")
+                self.render()
+            }
         }
     }
 
@@ -448,13 +450,13 @@ final class KeyboardViewController: UIInputViewController {
     private func wireIPC() {
         let center = HellboyDarwinCenter.shared
         center.on(HellboyFlowIPC.pong) { [weak self] in
-            self?.handlePong()
+            Task { @MainActor in self?.handlePong() }
         }
         center.on(HellboyFlowIPC.done) { [weak self] in
-            self?.handleDone()
+            Task { @MainActor in self?.handleDone() }
         }
         center.on(HellboyFlowIPC.fail) { [weak self] in
-            self?.handleFail()
+            Task { @MainActor in self?.handleFail() }
         }
     }
 
@@ -471,11 +473,13 @@ final class KeyboardViewController: UIInputViewController {
         pingToken = token
         HellboyDarwinCenter.shared.post(HellboyFlowIPC.ping)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
-            guard let self, self.pingToken == token, self.awaitingPong else { return }
-            self.awaitingPong = false
-            self.sessionActive = false
-            if self.mode == .idle {
-                self.setStatus("برنامه باز نیست؛ میکروفون را بزن")
+            Task { @MainActor in
+                guard let self, self.pingToken == token, self.awaitingPong else { return }
+                self.awaitingPong = false
+                self.sessionActive = false
+                if self.mode == .idle {
+                    self.setStatus("برنامه باز نیست؛ میکروفون را بزن")
+                }
             }
         }
     }

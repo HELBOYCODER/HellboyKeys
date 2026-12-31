@@ -82,16 +82,16 @@ struct LayoutPreviewView: View {
     private var keyboardRows: some View {
         VStack(spacing: 4) {
             previewRow(KeyboardLayoutData.numberRow(language: language), height: 30)
-            ForEach(Array(KeyboardLayoutData.letterRows(language: language, page: .letters, shifted: false).enumerated()), id: \.offset) { _, row in
-                previewRow(row, height: 38)
+            ForEach(Array(KeyboardLayoutData.letterRows(language: language, page: .letters, shifted: false).enumerated()), id: \.offset) { item in
+                previewRow(item.element, height: 38)
             }
         }
     }
 
     private func previewRow(_ keys: [KeySpec], height: CGFloat) -> some View {
         HStack(spacing: 4) {
-            ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
-                previewKey(key, height: height)
+            ForEach(Array(keys.enumerated()), id: \.offset) { item in
+                previewKey(item.element, height: height)
                     .frame(maxWidth: .infinity)
             }
         }

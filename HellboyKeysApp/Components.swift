@@ -65,7 +65,7 @@ struct HellboyBrandMark: View {
                 .fill(HellboyTheme.surface)
             RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
                 .stroke(HellboyTheme.accent.opacity(0.8), lineWidth: 1.5)
-            Image(systemName: "keyboard.badge.ellipsis")
+            Image(systemName: "keyboard")
                 .font(.system(size: size * 0.42, weight: .bold))
                 .foregroundColor(HellboyTheme.accent)
         }
