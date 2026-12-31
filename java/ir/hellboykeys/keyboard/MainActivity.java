@@ -317,7 +317,7 @@ public class MainActivity extends Activity {
         });
         root.addView(cbDebug);
 
-        TextView footer = label("نسخه 1.0.0 · GPL-3.0-or-later · github.com/HELBOYCODER/HellboyKeys-Android", 12, false, 0xFF7E868E);
+        TextView footer = label("نسخه 1.0.0 · GPL-3.0-or-later · github.com/HELBOYCODER/HellboyKeys (android)", 12, false, 0xFF7E868E);
         root.addView(footer);
         return sv;
     }

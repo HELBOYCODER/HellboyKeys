@@ -5,7 +5,8 @@
 ایموجی، و **تبدیل گفتار به متن کاملاً آفلاین** با Vosk (مدل‌های فارسی و انگلیسی داخل خود اپ).
 نارنجی Hellboy (`#FF7A18`) فقط لهجهٔ ظریف است: کلید بازگشت، فلش فعال Shift و دکمه/پنل ویس.
 
-- بستهٔ نصبی: `HellboyKeys-debug.apk` (≈۱۰۴ مگابایت — مدل‌های صوت فارسی و انگلیسی داخلش است)
+- بستهٔ نصبی: `HellboyKeys-debug.apk` (≈۱۰۴ مگابایت — مدل‌های صوت فارسی و انگلیسی داخلش است) — کپی در `downloads/HellboyKeys-Android-v1.0.0-debug.apk`
+- کد: همین برنچ `android` از مخزن [HELBOYCODER/HellboyKeys](https://github.com/HELBOYCODER/HellboyKeys/tree/android) (نسخهٔ iOS روی برنچ `main` دست‌نخورده است)
 - نسخه: `1.0.0` · پکیج: `ir.hellboykeys.keyboard` · minSdk 24 (اندروید ۷+) · targetSdk 35
 - مجوز: GPL-3.0-or-later · بدون دسترسی اینترنت (اپ اصلاً مجوز INTERNET ندارد)
 
