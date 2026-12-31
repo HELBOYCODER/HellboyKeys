@@ -11,9 +11,9 @@ public enum HellboyVoicePhase: String, Codable, Hashable {
     public var titleFA: String {
         switch self {
         case .recording: return "در حال ضبط"
-        case .transcribing: return "پردازش صدا"
+        case .transcribing: return "تبدیل با tinyasr"
         case .ready: return "آماده"
-        case .unavailable: return "غیرفعال"
+        case .unavailable: return "خطا"
         }
     }
 
@@ -34,11 +34,15 @@ public struct HellboyVoiceActivityAttributes: ActivityAttributes {
         public var phase: HellboyVoicePhase
         public var detail: String
         public var startedAt: Date
+        /// Normalized microphone level (0...1) pushed ~5×/second while recording
+        /// to drive the live waveform bars. 0 in non-recording phases.
+        public var level: Double
 
-        public init(phase: HellboyVoicePhase, detail: String, startedAt: Date) {
+        public init(phase: HellboyVoicePhase, detail: String, startedAt: Date, level: Double = 0) {
             self.phase = phase
             self.detail = detail
             self.startedAt = startedAt
+            self.level = level
         }
     }
 

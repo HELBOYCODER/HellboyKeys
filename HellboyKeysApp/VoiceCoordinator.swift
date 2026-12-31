@@ -4,11 +4,13 @@ import UIKit
 
 /// Owns the microphone, the loopback server, the speech-engine boundary and the
 /// Live Activity. The keyboard never touches the mic: it sends Darwin
-/// notifications and pulls the result over loopback.
+/// notifications and pulls the result over loopback. Recording can also be
+/// started directly inside the app (for testing the engine without the keyboard).
 @MainActor
 final class VoiceCoordinator: ObservableObject {
     @Published private(set) var sessionActive = false
     @Published private(set) var capturing = false
+    @Published private(set) var inAppRecording = false
     @Published private(set) var busy = false
     @Published private(set) var statusText = "جلسهٔ صوتی خاموش است."
     @Published private(set) var lastTranscript = ""
@@ -22,6 +24,7 @@ final class VoiceCoordinator: ObservableObject {
     private let liveActivity = HellboyLiveActivityController()
     private var ipcWired = false
     private var prepareTask: Task<Void, Never>?
+    private var levelTimer: Timer?
 
     init() {
         // The real tinyasr engine is the default whenever the bundled en-fa
@@ -119,6 +122,11 @@ final class VoiceCoordinator: ObservableObject {
     }
 
     func stopSession() {
+        stopLevelUpdates()
+        if inAppRecording {
+            inAppRecording = false
+            _ = audio.endCapture()
+        }
         audio.stopEngine()
         server.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
@@ -153,10 +161,14 @@ final class VoiceCoordinator: ObservableObject {
         }
     }
 
-    // MARK: - Voice capture
+    // MARK: - Voice capture (keyboard path)
 
     private func handleStart() {
         guard sessionActive else { return }
+        if inAppRecording {
+            // An in-app test recording is already running.
+            return
+        }
         if !audio.isRunning {
             try? audio.startEngine()
         }
@@ -165,7 +177,9 @@ final class VoiceCoordinator: ObservableObject {
         busy = false
         let language = currentSpeechLanguage()
         statusText = "در حال ضبط صدا…"
+        liveActivityEnabled = liveActivity.isEnabled
         liveActivity.startRecording(language: language.rawValue)
+        startLevelUpdates()
     }
 
     private func handleStop() {
@@ -173,12 +187,70 @@ final class VoiceCoordinator: ObservableObject {
             fail("جلسهٔ صوتی در برنامه فعال نیست")
             return
         }
-        guard capturing else {
+        guard capturing, !inAppRecording else {
             fail("ضبط شروع نشده بود")
             return
         }
         capturing = false
+        stopLevelUpdates()
         let samples = audio.endCapture()
+        finishCapture(samples)
+    }
+
+    private func handleCancel() {
+        capturing = false
+        inAppRecording = false
+        busy = false
+        stopLevelUpdates()
+        _ = audio.endCapture()
+        liveActivity.end()
+        statusText = "ضبط لغو شد."
+    }
+
+    // MARK: - Voice capture (in-app path)
+
+    /// Records and transcribes directly inside the host app — the same pipeline
+    /// the microphone button uses, without needing the keyboard.
+    func toggleInAppRecording() {
+        if inAppRecording {
+            stopInAppRecording()
+        } else {
+            startInAppRecording()
+        }
+    }
+
+    private func startInAppRecording() {
+        guard sessionActive else {
+            statusText = "اول جلسهٔ صوتی را روشن کن."
+            return
+        }
+        guard !inAppRecording, !busy else { return }
+        if !audio.isRunning {
+            try? audio.startEngine()
+        }
+        audio.beginCapture()
+        capturing = true
+        inAppRecording = true
+        busy = false
+        let language = currentSpeechLanguage()
+        statusText = "در حال ضبط صدا…"
+        liveActivityEnabled = liveActivity.isEnabled
+        liveActivity.startRecording(language: language.rawValue)
+        startLevelUpdates()
+    }
+
+    private func stopInAppRecording() {
+        guard inAppRecording else { return }
+        inAppRecording = false
+        capturing = false
+        stopLevelUpdates()
+        let samples = audio.endCapture()
+        finishCapture(samples)
+    }
+
+    // MARK: - Shared transcription pipeline
+
+    private func finishCapture(_ samples: [Float]) {
         guard !samples.isEmpty else {
             fail(SpeechEngineError.emptyAudio.errorDescription ?? "صدایی ضبط نشد")
             return
@@ -188,7 +260,7 @@ final class VoiceCoordinator: ObservableObject {
         let language = currentSpeechLanguage()
         let seconds = Double(samples.count) / 16_000.0
         statusText = String(format: "در حال پردازش صدا… (%.1f ثانیه)", seconds)
-        liveActivity.update(phase: .transcribing, detail: "پردازش صدا…")
+        liveActivity.update(phase: .transcribing, detail: "تبدیل با tinyasr…")
 
         Task { [weak self] in
             guard let self else { return }
@@ -206,18 +278,35 @@ final class VoiceCoordinator: ObservableObject {
         }
     }
 
-    private func handleCancel() {
-        capturing = false
-        busy = false
-        _ = audio.endCapture()
-        liveActivity.end()
-        statusText = "ضبط لغو شد."
-    }
-
     private func currentSpeechLanguage() -> SpeechLanguage {
         let raw = KeyboardSettingsStore.load().speechLanguage
         return SpeechLanguage(rawValue: raw) ?? .persian
     }
+
+    // MARK: - Live Activity level updates
+
+    private func startLevelUpdates() {
+        stopLevelUpdates()
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.pushLevel()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        levelTimer = timer
+    }
+
+    private func stopLevelUpdates() {
+        levelTimer?.invalidate()
+        levelTimer = nil
+    }
+
+    private func pushLevel() {
+        guard capturing else { return }
+        liveActivity.updateLevel(audio.currentLevel())
+    }
+
+    // MARK: - Result handling
 
     private func finishSuccess(_ text: String) {
         busy = false
@@ -232,6 +321,8 @@ final class VoiceCoordinator: ObservableObject {
 
     private func fail(_ reason: String) {
         busy = false
+        inAppRecording = false
+        stopLevelUpdates()
         statusText = "خطا: \(reason)"
         server.setResult(reason)
         liveActivity.finish(phase: .unavailable, detail: reason)

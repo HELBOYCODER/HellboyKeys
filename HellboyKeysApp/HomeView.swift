@@ -64,6 +64,18 @@ struct HomeView: View {
                 }
                 .buttonStyle(HellboyPrimaryButtonStyle())
 
+                if voice.sessionActive {
+                    Button {
+                        voice.toggleInAppRecording()
+                    } label: {
+                        Label(
+                            voice.inAppRecording ? "توقف ضبط و رونویسی" : "ضبط آزمایشی در برنامه",
+                            systemImage: voice.inAppRecording ? "stop.circle.fill" : "waveform"
+                        )
+                    }
+                    .buttonStyle(HellboySecondaryButtonStyle())
+                }
+
                 Text("تا وقتی این جلسه روشن است، کیبورد در هر برنامه‌ای می‌تواند ضبط را شروع و متوقف کند. نشانگر نارنجی میکروفون iOS در پس‌زمینه می‌ماند.")
                     .font(.system(size: 12))
                     .foregroundColor(HellboyTheme.textMuted)

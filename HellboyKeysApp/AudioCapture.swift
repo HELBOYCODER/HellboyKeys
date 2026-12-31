@@ -15,6 +15,7 @@ final class AudioCapture {
     )!
     private let lock = NSLock()
     private var storedSamples: [Float] = []
+    private var latestLevel: Double = 0
     private var isCapturing = false
     private var tapInstalled = false
 
@@ -48,8 +49,17 @@ final class AudioCapture {
     func beginCapture() {
         lock.lock()
         storedSamples.removeAll(keepingCapacity: true)
+        latestLevel = 0
         isCapturing = true
         lock.unlock()
+    }
+
+    /// Normalized microphone level (0...1) from the latest captured chunk,
+    /// used to drive the Live Activity waveform while recording.
+    func currentLevel() -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+        return isCapturing ? latestLevel : 0
     }
 
     func endCapture() -> [Float] {
@@ -88,9 +98,17 @@ final class AudioCapture {
               output.frameLength > 0,
               let channel = output.floatChannelData?[0] else { return }
         let chunk = Array(UnsafeBufferPointer(start: channel, count: Int(output.frameLength)))
+        var sumSquares: Float = 0
+        for value in chunk {
+            sumSquares += value * value
+        }
+        let rms = sqrt(sumSquares / Float(max(chunk.count, 1)))
+        // Speech RMS at 16 kHz mono sits around 0.02–0.15: scale to 0...1.
+        let level = Double(min(1.0, max(0.0, rms * 12.0)))
         lock.lock()
         if isCapturing {
             storedSamples.append(contentsOf: chunk)
+            latestLevel = level
         }
         lock.unlock()
     }
