@@ -13,17 +13,29 @@ final class VoiceCoordinator: ObservableObject {
     @Published private(set) var statusText = "جلسهٔ صوتی خاموش است."
     @Published private(set) var lastTranscript = ""
     @Published private(set) var engineName: String
+    @Published private(set) var engineReady = false
     @Published private(set) var liveActivityEnabled: Bool
 
     private let audio = AudioCapture()
     private let server = LocalResultServer()
-    private let engine: SpeechEngineProtocol = PhaseOneStubSpeechEngine()
+    private let engine: SpeechEngineProtocol
     private let liveActivity = HellboyLiveActivityController()
     private var ipcWired = false
+    private var prepareTask: Task<Void, Never>?
 
     init() {
-        engineName = engine.displayName
+        // The real tinyasr engine is the default whenever the bundled en-fa
+        // model + Silero VAD are present; the stub remains only as an honest
+        // fallback for builds without model resources.
+        let chosen: SpeechEngineProtocol = TinyASREngine.hasBundledModels
+            ? TinyASREngine()
+            : PhaseOneStubSpeechEngine()
+        engine = chosen
+        engineName = chosen.displayName
         liveActivityEnabled = liveActivity.isEnabled
+        server.settingsSnapshot = {
+            KeyboardSettingsStore.encode(KeyboardSettingsStore.load())
+        }
     }
 
     // MARK: - Session lifecycle
@@ -75,10 +87,34 @@ final class VoiceCoordinator: ObservableObject {
             busy = false
             liveActivityEnabled = liveActivity.isEnabled
             statusText = "جلسه فعال است؛ کیبورد می‌تواند ضبط را شروع کند."
+            warmUpEngine()
         } catch {
             statusText = "راه‌اندازی جلسهٔ صوتی ناموفق بود: \(error.localizedDescription)"
             audio.stopEngine()
             server.stop()
+        }
+    }
+
+    /// Loads the tinyasr model ahead of the first recording so the first
+    /// transcription does not pay the model-load cost while the user waits.
+    private func warmUpEngine() {
+        guard prepareTask == nil else { return }
+        prepareTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await self.engine.prepare()
+                let ready = self.engine.isReady
+                await MainActor.run {
+                    self.engineReady = ready
+                    if ready && !self.capturing && !self.busy {
+                        self.statusText = "جلسه فعال است؛ موتور آفلاین آمادهٔ رونویسی است."
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    self.engineReady = false
+                }
+            }
         }
     }
 
@@ -127,8 +163,9 @@ final class VoiceCoordinator: ObservableObject {
         audio.beginCapture()
         capturing = true
         busy = false
+        let language = currentSpeechLanguage()
         statusText = "در حال ضبط صدا…"
-        liveActivity.startRecording(language: SpeechLanguage.persian.rawValue)
+        liveActivity.startRecording(language: language.rawValue)
     }
 
     private func handleStop() {
@@ -148,6 +185,7 @@ final class VoiceCoordinator: ObservableObject {
         }
 
         busy = true
+        let language = currentSpeechLanguage()
         let seconds = Double(samples.count) / 16_000.0
         statusText = String(format: "در حال پردازش صدا… (%.1f ثانیه)", seconds)
         liveActivity.update(phase: .transcribing, detail: "پردازش صدا…")
@@ -159,7 +197,7 @@ final class VoiceCoordinator: ObservableObject {
                 let text = try await self.engine.transcribe(
                     samples: samples,
                     sampleRate: 16_000,
-                    language: .persian
+                    language: language
                 )
                 self.finishSuccess(text)
             } catch {
@@ -176,8 +214,14 @@ final class VoiceCoordinator: ObservableObject {
         statusText = "ضبط لغو شد."
     }
 
+    private func currentSpeechLanguage() -> SpeechLanguage {
+        let raw = KeyboardSettingsStore.load().speechLanguage
+        return SpeechLanguage(rawValue: raw) ?? .persian
+    }
+
     private func finishSuccess(_ text: String) {
         busy = false
+        engineReady = engine.isReady
         lastTranscript = text
         server.setResult(text)
         UIPasteboard.general.string = text

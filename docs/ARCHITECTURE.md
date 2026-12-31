@@ -100,3 +100,69 @@
 - قابلیت‌های App Group، Network Extension، وی‌پی‌ان و هر قابلیت وابسته به entitlement در این پروژه استفاده نمی‌شوند.
 - سیستم‌عامل iOS ممکن است برنامهٔ پس‌زمینه را معلق کند. جلسهٔ صوتی باید در برنامه روشن باشد تا دکمهٔ میکروفون کیبورد کار کند.
 - تیم CI فقط ساخت و بررسی باینری‌های Mach-O arm64، Info.plist، اندازه و SHA-256 را تأیید می‌کند. تست لمسی چیدمان، دسترسی کامل، میکروفون واقعی، لایو آیلند و امضای دستگاه باید روی آیفون فیزیکی انجام شود.
+
+---
+
+# فاز ۲: موتور واقعی tinyasr، امکانات Gboard و احساس بومی آیفون
+
+> بخش‌های ۱ تا ۷ بالا معماری فاز ۱ را شرح می‌دهند (استاب صوتی). در فاز ۲ استاب فقط به‌عنوان جایگزین صادقانه وقتی فایل‌های مدل در بسته نباشند باقی مانده و موتور واقعی `TinyASREngine` پیش‌فرض فعال است.
+
+## ۸. یکپارچه‌سازی tinyasr (GPL-3.0-or-later)
+
+- **سورس:** `vendor/tinyasr/` از مخزن `aminghaseminia/telegram-offline-asr-tinyasr` کامیت `3b29a488598a7bd3d50cbff3db38002f7c3d9693` (که خودش نسخهٔ `5144cc9dc6251fc6f451d59f3431e1664ab07fc3` از `dkaraush/tinyasr` را vendor کرده) کپی شده است؛ بدون هیچ تغییری در کد Rust. هدر `include/tinyasr.h` و `Cargo.toml` (license = GPL-3.0-or-later) همراه آن است.
+- **ساخت در CI:** گام «Build tinyasr static library for aarch64-apple-ios» در `.github/workflows/build-unsigned-ipa.yml` با `rustup target add aarch64-apple-ios` و `cargo build --release --target aarch64-apple-ios --features c-api` کتابخانهٔ `libtinyasr.a` را می‌سازد و در `vendor/libtinyasr/` می‌گذارد. کش `actions/cache` روی `vendor/tinyasr/target` و رجیستری cargo قرار دارد. کرِیت هیچ وابستگی خارجی ندارد، پس ساخت سریع و قطعی است.
+- **مدل‌ها:** گام «Fetch and verify bundled models» فایل‌های `en-fa.tzf.gz` و `silero_vad.onnx.gz` را از ریلیز `v0.1.0` همان مخزن می‌گیرد، SHA-256 فشرده و بازشده را بررسی می‌کند و `VendoredModels/en-fa.tzf` (۳۴٬۶۱۹٬۱۲۷ بایت، `35464d05…583c8`) و `VendoredModels/silero_vad.onnx` (۲٬۲۰۴٬۱۰۳ بایت، `f6f4407b…09b31`) را می‌سازد. XcodeGen این پوشه را به‌عنوان منبع تارگت برنامه (resources) اضافه می‌کند؛ `VendoredModels/` در git نیست.
+- **لینک و پل:** در `project.yml` تارگت `HellboyKeysApp` دارای `SWIFT_OBJC_BRIDGING_HEADER`، `HEADER_SEARCH_PATHS` به `vendor/tinyasr/include`، `LIBRARY_SEARCH_PATHS` به `vendor/libtinyasr` و `OTHER_LDFLAGS = -ltinyasr` است. `STRIP_INSTALLED_PRODUCT = NO` تا سمبل‌های C برای بررسی CI با `nm -gU` بمانند.
+- **`TinyASREngine` (`HellboyKeysApp/TinyASREngine.swift`):** `prepare()` فایل‌ها را با `mappedIfSafe` می‌خواند و `tinyasr_load(asr, len, vad, len, err, len)` را صدا می‌زند؛ تعداد نخ‌ها را از `hw.perflevel0.physicalcpu` (حداکثر ۴) می‌گیرد و با `tinyasr_set_threads` اعمال می‌کند. `transcribe(samples: 16kHz, language:)` با `tinyasr_file_new(..., beam: 4)` و حلقهٔ `tinyasr_file_next` هر تکه را به‌صورت JSON آرایه‌ای از `{text,start,end,join}` می‌گیرد و متن را با رعایت `join` می‌سازد. خطاها نوع‌دار هستند (`modelMissing`، `modelLoadFailed`، `noSpeechRecognized`، …) و هرگز متن ساختگی برنمی‌گردانند.
+- **`VoiceCoordinator`:** اگر `TinyASREngine.hasBundledModels` درست باشد موتور واقعی انتخاب می‌شود؛ هنگام روشن شدن جلسه یک `prepare()` گرم‌کردنی اجرا می‌شود. زبان رونویسی از `KeyboardSettings.speechLanguage` («fa»/«en») می‌آید. خروجی موفق مثل قبل در سرور لوپ‌بک، کلیپ‌بورد و لایو آیلند قرار می‌گیرد.
+
+## ۹. تنظیمات مشترک بدون App Group
+
+- `Shared/KeyboardSettings.swift` یک struct کدی‌پذیر (`KeyboardSettings`) با مقادیر پیش‌فرض و رمزگشایی تحمل‌پذیر (کلیدهای غایب = پیش‌فرض) و `KeyboardSettingsStore` برای خواندن/نوشتن JSON در `UserDefaults.standard` هر پروسه است. کلید ذخیره‌سازی: `hellboy.keyboard.settings.v1`.
+- سرور لوپ‌بک برنامه (`LocalResultServer`) حالا دو درخواست متنی را سرو می‌کند: `GET_RESULT` (پیلود یک‌بارمصرف متن/خطا با TTL ۲۰ ثانیه) و `GET_SETTINGS` (JSON تنظیمات فعلی برنامه). کلاینت کیبورد (`ResultClient` / `SettingsClient`) قبل از خواندن، درخواست را می‌فرستد. مهلت دریافت تنظیمات ۱٫۲ ثانیه است تا کیبورد هیچ‌وقت منتظر نماند.
+- کیبورد هنگام `viewWillAppear`، اگر `hasFullAccess` روشن باشد، تنظیمات برنامه را می‌گیرد، ذخیره و اعمال می‌کند. تغییر تنظیمات از پنل سریع داخل کیبورد فقط در حافظهٔ خود کیبورد می‌ماند (همگام‌سازی یک‌طرفه است).
+
+## ۱۰. مشخصات بومی کیبورد (فاز ۲)
+
+| مورد | مقدار پیش‌فرض | توضیح |
+| --- | --- | --- |
+| ارتفاع کیبورد | ۳۰۰pt بدون ناحیهٔ امن (+ safeAreaInsets.bottom) | اسلایدر ۲۱۰–۳۴۰؛ پیش‌تنظیم‌ها ۲۵۰/۳۰۰/۳۲۰/۳۴۰ |
+| ارتفاع کلید حروف | ≈۴۳pt (در ارتفاع ۳۰۰ با ردیف اعداد و نوار کلیپ‌بورد) | از فرمول `rowsArea` بدست می‌آید؛ ردیف اعداد ×۰٫۷۲ |
+| فاصلهٔ افقی کلیدها | ۶pt | `UIStackView.spacing` |
+| فاصلهٔ عمودی ردیف‌ها | ۸pt (در ارتفاع‌های بلند تا ۱۸pt) | |
+| حاشیهٔ کناری | ۳pt | |
+| ارتفاع ردیف پایین | ۴۲pt | |
+| گوشهٔ کلید | ۵٫۵pt (continuous) | |
+| سایهٔ کلید | ۱pt زیر، مشکی ۳۵٪ | `shadowPath` در `layoutSubviews` |
+| ناحیهٔ لمس نامرئی | +۲pt افقی و +۳pt عمودی | داخل فاصله‌ها، بدون هم‌پوشانی |
+| پاپ‌آپ کلید | یک ویو مشترک، ۹۰ms ease-out | `KeycapPopupView` |
+
+- **سرعت:** درج حروف/اعداد/ایموجی/نیم‌فاصله روی `.touchDown`؛ Shift در جای خود به‌روزرسانی می‌شود (بدون بازسازی درخت ویو)؛ `KeyboardHaptics` ژنراتورها را `prepare()` می‌کند؛ `KeycapPopupView` تک‌نمونه‌ای است و `CATransaction.setDisableActions(true)` برای جابه‌جایی بدون انیمیشن چیدمان.
+- **رنگ‌ها:** بوم `#111518`، کلید حروف `#262B30`، کلید عملکردی `#1B2024`، حالت فشرده `#3A4147`، متن `#F5F7F8`، متن کم‌رنگ `#B0B9BF`، تأکید `#FF7A18` (یا کهربایی `#FFB347` / اخگر `#FF5A3C`) روی متن `#111518`.
+
+### ۱۰.۱ فاصله، نشانگر و Backspace
+
+- **`SpaceKeyControl`** (UIControl اختصاصی): آستانهٔ کشیدن ۱۱pt؛ تا قبل از آن لمس = ضربهٔ فاصله روی `endTracking` (اگر بکشد و رها کند هیچ فاصله‌ای درج نمی‌شود). گام هر کاراکتر `14 / sensitivity` pt است؛ `accumulator` باقی‌ماندهٔ کسری را نگه می‌دارد. جهت: `dragDirection = +1` برای انگلیسی و `-1` برای فارسی تا نشانگر روی صفحه دنبال انگشت بماند.
+- **`adjustTextPosition(byCharacterOffset:)`** بر اساس ترتیب منطقی رشته است: منفی = عقب، مثبت = جلو. در فارسی (راست‌به‌چپ) «جلو» روی صفحه به چپ است و در انگلیسی به راست. کلیدهای ◄ ► نوار ابزار (`stepCursor(visualLeft:)`) همیشه در جهت فلش روی صفحه حرکت می‌کنند و هر گام یک `selectionChanged()` لرزشی دارد.
+- **Backspace:** حذف روی `.touchDown`؛ تایمرهای `Timer` با `RunLoop.main.add(..., forMode: .common)` (تا حین نگه داشتن انگشت و حالت tracking اجرا شوند): تأخیر اول ۰٫۴۲s، تکرار ۰٫۰۸۵s، بعد از ۸ تکرار ۰٫۰۴۵s، بعد از ۲۲ تکرار حذف کلمه (۰٫۱۱s). لغو روی `touchUpInside`/`touchUpOutside`/`touchCancel`/`touchDragExit` و `viewWillDisappear` و پیش از هر بازسازی ردیف‌ها. `hasText` محافظ متن خالی است و حذف کلمه با `Character` (گرافم‌کلاستر) کار می‌کند تا ZWJ/ایموجی/جفت جانشین و نیم‌فاصله فارسی درست باشند.
+- **فضای دوتایی → نقطه:** فقط اگر کاراکتر قبل از فاصلهٔ انتهایی حرف یا رقم باشد؛ یک `deleteBackward` و درج `. `.
+
+### ۱۰.۲ پنل سریع، ایموجی و یک‌دست
+
+- `QuickSettingsPanel` یک `UIScrollView` است که با چرخ‌دنده باز می‌شود و ردیف‌های کیبورد را موقتاً پنهان می‌کند؛ کشیدن اسلایدر ارتفاع فقط `applyMetrics()` را صدا می‌زند (بدون بازسازی کلیدها) و بقیهٔ تغییرها `buildRows()` را دوباره می‌سازند.
+- صفحهٔ ایموجی از `KeyboardLayoutData.emojiRows` (۵×۸) ساخته می‌شود؛ در صفحات علامت و ایموجی، Backspace به ردیف پایین منتقل می‌شود.
+- حالت یک‌دست با تغییر ثابت‌های leading/trailing (`17%` عرض) اعمال می‌شود و دکمهٔ بزرگ‌نمایی در نوار ابزار آن را خاموش می‌کند.
+
+## ۱۱. طراحی: اسکیل‌های خوانده‌شده و تغییرهای اعمال‌شده
+
+از کتابخانهٔ `/workspace/dev-library/repos/` این فایل‌ها خوانده شدند (هیچ اسکریپتی اجرا نشد): `emilkowalski-skills/skills/mobile-native/SKILL.md`، `apple-design/SKILL.md`، `gestures/SKILL.md`، `emil-design-eng/SKILL.md`، `write-swift/SKILL.md`؛ `impeccable/plugin/skills/impeccable/SKILL.md` و `reference/ios.md` و `reference/craft-floor.md`؛ `taste-skill/skills/taste-skill/SKILL.md`؛ `dimensional-drawing/skills/dimensional-drawing/SKILL.md`؛ `hallmark/skills/hallmark/SKILL.md`؛ `replica-skill/replica-design/SKILL.md`؛ `qa-skills/skills/mobile-testing/SKILL.md`؛ `vibe-security-skill/vibe-security/SKILL.md`؛ `persian-writing/skills/persian-writing/SKILL.md` و `references/localization.md`.
+
+تغییرهای عملی:
+
+- **پاسخ در لحظهٔ لمس (apple-design §1، mobile-native §5):** درج روی `touchDown`، حالت فشرده با ۴۰ms تغییر رنگ، لرزش آماده.
+- **هندسه و مادی‌بودن بومی (impeccable/reference/ios.md، dimensional-drawing):** اعداد پیش‌فرض از نسبت‌های کیبورد آیفون (۴۲–۴۳pt کلید، فاصلهٔ ۶pt افقی، ۸pt عمودی، گوشهٔ ۵٫۵pt، سایهٔ ۱pt زیرین، حداقل هدف لمسی ۴۴pt با گسترش نامرئی).
+- **کنترل‌های پلتفرم (ios.md):** TabView/SwiftUI Picker/Toggle/Slider سیستمی در برنامه؛ SF Symbols یک‌دست؛ بدون آیکون‌های ساختگی؛ Dynamic Type تا حد امکان با اندازه‌های نسبی نسبت به ارتفاع ردیف.
+- **کنترل‌های صدادار و بدون نویز (taste-skill، craft-floor):** حذف گرادیان/گلو/نئون؛ نارنجی فقط برای میکروفون، بازگشت، Shift فعال و کلید فعال؛ سایهٔ با آفست واقعی؛ پرهیز از کارت‌های تودرتو و دکور اضافه؛ کنتراست AA برای همهٔ جفت‌ها.
+- **ژست‌ها (gestures، emil-design-eng):** رهگیری ۱:۱ انگشت روی فاصله (بدون easing/spring در فاز track)، آستانهٔ روشن، snap-back فوری، لغو تمیز؛ مدت‌های کوتاه ۶۰–۹۰ms `ease-out` برای پاپ‌آپ؛ احترام به Reduce Motion در حد امکان (بدون انیمیشن تزئینی در کیبورد).
+- **حریم خصوصی و امنیت (vibe-security):** سرور فقط روی loopback و پیلود یک‌بارمصرف با TTL؛ `hasFullAccess` برای هر تماس شبکه/کلیپ‌بورد؛ بدون ذخیرهٔ صدا روی دیسک؛ مدل‌ها با SHA-256 در CI قفل شده‌اند؛ بدون توکن یا secret در کد.
+- **نگارش فارسی (persian-writing):** واژه‌های ثابت UI («تنظیمات»، «بازگشت»، «بازنشانی»، «در حال پردازش…»)، نیم‌فاصله درست، جمله‌های کوتاه و لحن یکدست.

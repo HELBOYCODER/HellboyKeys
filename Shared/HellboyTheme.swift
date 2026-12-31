@@ -24,19 +24,40 @@ enum HellboyTheme {
     static let success = Color(hex: 0x5EE6A8)
     static let warning = Color(hex: 0xFFD166)
 
+    // Native-feel keycap surfaces: matte charcoal lifted one step from the
+    // canvas, never neon. Contrast (WCAG 2.2 AA, checked in design/tokens.json):
+    // keyText #F5F7F8 on keyLetter #262B30 ≈ 13.6:1; keyTextMuted #B0B9BF on
+    // keyModifier #1B2024 ≈ 8.9:1; onAccent #111518 on accent #FF7A18 ≈ 6.8:1.
+    static let keyLetter = Color(hex: 0x262B30)
+    static let keyModifier = Color(hex: 0x1B2024)
+    static let keyPressed = Color(hex: 0x3A4147)
+
     // MARK: Core palette (UIKit — keyboard extension, system appearance)
 
     static let charcoalUI = UIColor(hex: 0x111518)
     static let surfaceUI = UIColor(hex: 0x1B2226)
     static let elevatedUI = UIColor(hex: 0x22292D)
-    static let keyFillUI = UIColor(hex: 0x22292D)
-    static let keyFunctionUI = UIColor(hex: 0x1B2226)
+    static let keyFillUI = UIColor(hex: 0x262B30)
+    static let keyFunctionUI = UIColor(hex: 0x1B2024)
+    static let keyPressedUI = UIColor(hex: 0x3A4147)
     static let keyTextUI = UIColor(hex: 0xF5F7F8)
     static let keyTextMutedUI = UIColor(hex: 0xB0B9BF)
     static let accentUI = UIColor(hex: 0xFF7A18)
     static let onAccentUI = UIColor(hex: 0x111518)
     static let dangerUI = UIColor(hex: 0xFF8A80)
+    static let borderUI = UIColor(hex: 0x39444B)
     static let borderInputUI = UIColor(hex: 0x7E8B93)
+    static let keyShadowUI = UIColor.black
+
+    /// Resolves a keyboard accent choice for SwiftUI surfaces.
+    static func accent(for choice: KeyboardSettings.AccentChoice) -> Color {
+        Color(hex: choice.hex)
+    }
+
+    /// Resolves a keyboard accent choice for UIKit surfaces.
+    static func accentUI(for choice: KeyboardSettings.AccentChoice) -> UIColor {
+        UIColor(hex: choice.hex)
+    }
 
     // MARK: Radii / spacing (shared across SwiftUI + UIKit)
 

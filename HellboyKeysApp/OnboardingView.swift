@@ -70,7 +70,7 @@ struct OnboardingView: View {
                     .font(.system(size: 14))
                     .foregroundColor(HellboyTheme.text)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("HellboyKeys در فاز ۱ هیچ داده‌ای به اینترنت نمی‌فرستد؛ صدا و متن فقط روی گوشی جابه‌جا می‌شوند.")
+                Text("HellboyKeys هیچ داده‌ای به اینترنت نمی‌فرستد؛ صدا و متن فقط روی گوشی جابه‌جا می‌شوند و مدل آفلاین داخل برنامه است.")
                     .font(.system(size: 13))
                     .foregroundColor(HellboyTheme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -118,7 +118,7 @@ struct OnboardingView: View {
                 Text("شروع استفاده از برنامه")
             }
             .buttonStyle(HellboyPrimaryButtonStyle())
-            Text("وضعیت فاز ۱: چیدمان فارسی و انگلیسی، نیم‌فاصله، کشیدن نوار فاصله، چسباندن کلیپ‌بورد و لایو آیلند آماده‌اند. موتور تشخیص گفتار در فاز ۲ اضافه می‌شود.")
+            Text("فاز ۲: موتور آفلاین tinyasr با مدل en-fa فعال است، حروف روی touchDown درج می‌شوند و اندازه، حالت یک‌دست، پاپ‌آپ، ایموجی و تنظیمات سریع داخل کیبورد آماده‌اند. رونویسی کاملاً روی گوشی انجام می‌شود.")
                 .font(.system(size: 12))
                 .foregroundColor(HellboyTheme.textMuted)
                 .multilineTextAlignment(.center)

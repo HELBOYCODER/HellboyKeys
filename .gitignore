@@ -7,3 +7,7 @@ xcuserdata/
 *.ipa
 *.dSYM.zip
 *.dSYM
+VendoredModels/
+vendor/libtinyasr/
+vendor/tinyasr/target/
+cache/

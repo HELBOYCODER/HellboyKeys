@@ -1,82 +1,102 @@
 # HellboyKeys
 
-کیبورد فارسی و انگلیسی برای iOS با تم Hellboy، چیدمان شبیه Gboard و معماری ورودی صوتی آفلاین.
+کیبورد فارسی و انگلیسی برای iOS با تم Hellboy، چیدمان و احساس کیبورد خود آیفون و ورودی صوتی آفلاین با موتور `tinyasr`.
 
-**وضعیت:** فاز ۱ کامل شده است؛ چیدمان کیبورد، نیم‌فاصله، ردیف اعداد، کشیدن نوار فاصله، نوار چسباندن کلیپ‌بورد، لایو آیلند و مسیر ارتباط داخلی بین برنامه و کیبورد کار می‌کنند. **موتور تشخیص گفتار هنوز وصل نیست** و در فاز ۲ اضافه می‌شود؛ تا آن زمان هیچ متن ساختگی درج نمی‌شود.
+**وضعیت: فاز ۲ کامل شده است.** موتور تشخیص گفتار آفلاین `tinyasr` با مدل `en-fa` واقعاً در برنامه لینک شده (نه استاب) و امکاناتی شبیه Gboard — تغییر اندازهٔ کیبورد، حالت یک‌دست، پاپ‌آپ کلید، ایموجی، تنظیمات سریع داخل کیبورد، لرزش، صدا و کلیدهای حرکت نشانگر — اضافه شده‌اند و ایرادهای دکمهٔ فاصله، Backspace و حرکت نشانگر برطرف شده‌اند.
 
 مخزن: <https://github.com/HELBOYCODER/HellboyKeys>
 
-## در فاز ۱ چه چیزی واقعاً کار می‌کند
+## در فاز ۲ چه چیزی واقعاً کار می‌کند
 
-- کیبورد `UIInputViewController` با چیدمان فارسی و انگلیسی، ردیف اعداد، کلید نیم‌فاصله (ZWNJ)، کلیدهای علامت، Shift و Backspace.
-- کشیدن انگشت روی نوار فاصله برای جابه‌جایی نشانگر متن.
-- نوار چسباندن کلیپ‌بورد با دکمهٔ «چسباندن از کلیپ‌بورد» (نیازمند دسترسی کامل).
-- نوار پیشنهاد واژه به‌صورت جایگزین؛ پیشنهاد واقعی در فاز ۲ اضافه می‌شود.
-- دکمهٔ میکروفون نارنجی با کنتراست بالا. کیبورد به میکروفون دسترسی ندارد و فقط سیگنال شروع، توقف یا لغو ضبط می‌فرستد.
-- برنامهٔ میزبان با `AVAudioEngine` صدا را با فرمت ۱۶ کیلوهرتز مونو Float32 ضبط می‌کند و سرور داخلی `127.0.0.1:48231` نتیجه را به کیبورد می‌دهد.
-- لایو آیلند و Dynamic Island فارسی برای وضعیت‌های «در حال ضبط»، «پردازش صدا» و «غیرفعال».
-- تنظیمات ظاهر، پیش‌نمایش چیدمان با همان فایل مشترک کیبورد، و راهنمای سه‌مرحله‌ای راه‌اندازی کیبورد.
-- گردش‌کار ساخت GitHub Actions روی `macos-15-intel` که فایل `HellboyKeys-unsigned.ipa` را می‌سازد.
+### موتور صوت آفلاین (tinyasr)
 
-## در فاز ۱ چه چیزی کار نمی‌کند
+- کد Rust موتور `tinyasr` (مجوز GPL-3.0-or-later) از مخزن `aminghaseminia/telegram-offline-asr-tinyasr` (کامیت `3b29a48`) داخل `vendor/tinyasr/` قرار گرفته و در CI برای هدف `aarch64-apple-ios` با `--features c-api` ساخته و به‌صورت استاتیک (`libtinyasr.a`) به `HellboyKeysApp` لینک می‌شود.
+- پل C با هدر رسمی `tinyasr.h` از طریق Bridging Header، و پیاده‌سازی `TinyASREngine: SpeechEngineProtocol` در `HellboyKeysApp/TinyASREngine.swift`.
+- مدل `en-fa.tzf` (۳۴٬۶۱۹٬۱۲۷ بایت، فارسی + انگلیسی) و `silero_vad.onnx` (۲٬۲۰۴٬۱۰۳ بایت) در CI از ریلیز `v0.1.0` همان مخزن دانلود، با SHA-256 بررسی و مستقیم داخل بستهٔ برنامه قرار می‌گیرند (بدون دانلود در اجرا؛ کاملاً آفلاین).
+- برنامه صدا را با `AVAudioEngine` به ۱۶ کیلوهرتز مونو Float32 تبدیل می‌کند، `tinyasr_file_new/next` را صدا می‌زند و متن را از JSON کلمات مدل می‌سازد. اگر صدایی تشخیص داده نشود یا خطایی رخ دهد، پیام خطای روشن نمایش داده می‌شود و **هیچ متن ساختگی درج نمی‌شود**.
+- مدل هنگام روشن کردن جلسهٔ صوتی از قبل بارگذاری (warm-up) می‌شود تا اولین رونویسی معطل نماند. تعداد نخ‌ها بر اساس هسته‌های پرفورمنس (`hw.perflevel0.physicalcpu`، حداکثر ۴) تنظیم می‌شود.
+- زبان تشخیص در تنظیمات برنامه قابل انتخاب است: فارسی یا انگلیسی.
 
-- **تشخیص گفتار واقعی:** پیاده‌سازی فاز ۱ (`PhaseOneStubSpeechEngine`) عمداً درخواست رونویسی را با پیام «موتور گفتار در فاز ۲ فعال می‌شود» برمی‌گرداند. صدا ضبط می‌شود و مسیر رفت‌وبرگشت کیبورد و لایو آیلند واقعی است، ولی هیچ متنی از صدا ساخته نمی‌شود.
-- پیشنهاد واژهٔ هوشمند: نوار آن هست، ولی فقط جایگزین است.
-- همگام‌سازی تنظیمات بین برنامه و کیبورد: چون App Group استفاده نمی‌شود، ترجیحات هر کدام جداست؛ زبان کیبورد با کلید «فا / EN» داخل خود کیبورد عوض می‌شود.
-- تست روی آیفون فیزیکی: این نسخه فقط در CI macOS ساخته و از نظر Mach-O و Info.plist بررسی شده است؛ رفتار کیبورد، لایو آیلند و امضای sideload روی دستگاه واقعی باید جداگانه تست شود.
+### کیبورد با احساس بومی آیفون (تم Hellboy)
+
+- **درج فوری روی `touchDown`:** حروف، اعداد، ایموجی و نیم‌فاصله همان لحظهٔ تماس با کلید درج می‌شوند؛ کلیدهای اصلاح‌کننده (Shift، بازگشت، میکروفون، تغییر زبان، Backspace) روی `touchUpInside` کار می‌کنند تا لغزش انگشت (swipe-off) درست لغو شود.
+- **هندسهٔ پیش‌فرض بومی:** ارتفاع پیش‌فرض ۳۰۰pt (بدون ناحیهٔ امن پایین) با کلیدهای حروف حدود ۴۳pt، فاصلهٔ افقی ۶pt، فاصلهٔ عمودی ردیف‌ها ۸pt (تا ۱۸pt در ارتفاع‌های بلند)، حاشیهٔ کناری ۳pt، گوشهٔ ۵٫۵pt، سایهٔ زیرین ۱pt با شفافیت ۳۵٪ و ردیف پایین ۴۲pt. اسلایدر ارتفاع (۲۱۰ تا ۳۴۰) روی همین نسبت‌ها اعمال می‌شود.
+- **سطوح مات و کم‌سروصدا:** بوم زغالی `#111518`، کلید حروف `#262B30`، کلیدهای عملکردی `#1B2024`، متن `#F5F7F8` و نارنجی Hellboy `#FF7A18` فقط برای لحظه‌های اصلی (میکروفون، بازگشت، Shift فعال، کلید فعال نوار ابزار). کنتراست‌ها در `design/tokens.json` بررسی شده‌اند.
+- **پاپ‌آپ کلید:** یک حباب `KeycapPopupView` مشترک (بدون ساخت ویو در هر فشار) که با انیمیشن ۹۰ میلی‌ثانیه‌ای `ease-out` بالای کلید ظاهر می‌شود.
+- **لرزش آماده:** `UIImpactFeedbackGenerator` و `UISelectionFeedbackGenerator` از قبل `prepare()` می‌شوند؛ شدت ملایم/متوسط/قوی قابل انتخاب است.
+- **بدون بازسازی ویو در Shift:** تغییر حروف کوچک/بزرگ انگلیسی در همان دکمه‌ها به‌روزرسانی می‌شود (`refreshShiftInPlace`).
+- **حساسیت لمسی:** ناحیهٔ لمس نامرئی هر کلید ۲pt افقی و ۳pt عمودی داخل فاصله‌های خالی امتداد می‌یابد (بدون هم‌پوشانی با کلید همسایه).
+
+### امکانات Gboard و تنظیمات
+
+- **اندازه و چیدمان:** چهار پیش‌تنظیم (کوتاه/استاندارد/بلند/خیلی بلند)، اسلایدر ۲۱۰–۳۴۰pt، پیش‌نمایش زندهٔ همان کیبورد واقعی.
+- **حالت یک‌دست:** خاموش/چپ/راست با دکمهٔ بازگشت (بزرگ‌نمایی) در نوار ابزار.
+- **کلیدها و تایپ:** ردیف اعداد، خط دور کلیدها، پاپ‌آپ کلید، کلید نیم‌فاصله، حرف بزرگ خودکار (انگلیسی)، فضای دوتایی → نقطه، کشیدن نوار فاصله + اسلایدر حساسیت، برچسب‌های جمع‌وجور.
+- **بازخورد و ظاهر:** لرزش + شدت، صدای کلیک (`playInputClick` با `UIInputViewAudioFeedback`)، سه رنگ تأکید نارنجی هلو/کهربایی/اخگر.
+- **نوار ابزار و کلیپ‌بورد:** نوار چسباندن کلیپ‌بورد، نوار سریع بالا با کلیدهای ◄ ► برای نشانگر و چرخ‌دندهٔ تنظیمات سریع.
+- **پنل تنظیمات سریع داخل کیبورد:** چرخ‌دنده در نوار ابزار پنلی با اسلایدر ارتفاع، پیش‌تنظیم‌ها، یک‌دست، کلیدهای روشن/خاموش، کلیدهای ◄ ► و بازنشانی باز می‌کند؛ بدون دسترسی کامل هم کار می‌کند.
+- **شبکهٔ ایموجی:** دکمهٔ صورتک کنار فاصله، صفحهٔ ۵×۸ ایموجی منتخب با Backspace و کلید بازگشت به حروف.
+- **همگام‌سازی تنظیمات بدون App Group:** برنامه و کیبورد هر کدام تنظیمات JSON را در `UserDefaults.standard` خود ذخیره می‌کنند و کیبورد هنگام باز شدن (با دسترسی کامل) با درخواست `GET_SETTINGS` روی سرور لوپ‌بک `127.0.0.1:48231` نسخهٔ برنامه را می‌گیرد.
+
+### رفع ایرادهای فاصله، Backspace و حرکت نشانگر
+
+- **فاصله (Space):** کلاس اختصاصی `SpaceKeyControl` لمس را خودش مدیریت می‌کند: ضربهٔ سریع همیشه دقیقاً یک فاصله می‌گذارد؛ کشیدن افقی فقط بعد از عبور از آستانهٔ ۱۱pt حالت جابه‌جایی نشانگر را فعال می‌کند و هنگام برداشتن انگشت هیچ فاصلهٔ اضافه‌ای درج نمی‌شود.
+- **جهت نشانگر:** جابه‌جایی با باقی‌ماندهٔ کسری (۱۴pt بر حساسیت برای هر کاراکتر) کاراکتر‌به‌کاراکتر نرم حرکت می‌کند؛ جهت بر اساس زبان کیبورد با جریان متن هم‌راستاست (انگلیسی: کشیدن به راست = جلو، فارسی راست‌به‌چپ: کشیدن به چپ = جلو) تا نشانگر روی صفحه دنبال انگشت بماند. کلیدهای ◄ ► نوار ابزار هم اضافه شده‌اند که همیشه در جهت فلش، نشانگر را روی صفحه حرکت می‌دهند و هر گام یک تیک لرزشی دارد.
+- **Backspace:** حذف روی `touchDown` انجام می‌شود، سپس تکرار با تأخیر ۰٫۴۲ ثانیه، سرعت ۰٫۰۸۵ ثانیه و پس از ۸ تکرار ۰٫۰۴۵ ثانیه شتاب می‌گیرد و بعد از ۲۲ تکرار وارد حالت حذف کلمه می‌شود. تایمر در `RunLoop.main` با حالت `.common` ثبت می‌شود تا حین نگه داشتن انگشت هم اجرا شود و با `touchUpInside`/`touchUpOutside`/`touchCancel`/`touchDragExit` و `viewWillDisappear` حتماً لغو می‌شود. متن خالی، ایموجی‌های ZWJ، جفت‌های جانشین (surrogate) و نیم‌فاصله فارسی با `Character` (گرافم‌کلاستر) مدیریت می‌شوند.
+- **فضای دوتایی → نقطه:** فقط وقتی فاصلهٔ قبلی به حرف یا رقم چسبیده باشد عمل می‌کند؛ یک فاصله حذف و `. ` درج می‌شود (بعد از نقطه یا فاصلهٔ تکراری تکرار نمی‌شود).
+
+## در فاز ۲ چه چیزی تست نشده است
+
+- **تست روی آیفون فیزیکی:** خروجی CI فقط در macOS ساخته و از نظر Mach-O arm64، سمبل‌های `tinyasr`، حضور و هش مدل‌ها و Info.plist بررسی شده است. کیفیت رونویسی فارسی روی صدای واقعی، حس لمس کلیدها، پاپ‌آپ، لرزش و امضای sideload باید روی دستگاه واقعی تست شود.
+- **پیشنهاد واژهٔ هوشمند و تصحیح خودکار:** هنوز وجود ندارد (نوار پیشنهاد جایگزین فاز ۱ حذف شد چون دادهٔ واقعی نداشت).
+- **همگام‌سازی یک‌طرفه است:** تنظیمات از برنامه به کیبورد می‌رسد؛ تغییرات پنل سریع داخل کیبورد فقط در حافظهٔ خود کیبورد می‌ماند (چون App Group نداریم).
+
+## مجوز
+
+این پروژه در فاز ۲ کد و مدل `tinyasr` با مجوز **GPL-3.0-or-later** را لینک و توزیع می‌کند؛ بنابراین کل اثر ترکیبی تحت **GPL-3.0-or-later** منتشر می‌شود. متن کامل مجوز در [`LICENSE`](LICENSE) و اطلاعیهٔ منابع در [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) است. (فاز ۱ با مجوز MIT بود؛ این تغییر مجوز ناشی از لینک شدن موتور GPL است.)
 
 ## نصب از روی IPA بدون امضا
 
-فایل خروجی CI با نام `HellboyKeys-unsigned.ipa` در Artifactهای همان اجرای Actions قرار می‌گیرد. iOS این فایل را بدون امضا نصب نمی‌کند؛ باید با یکی از روش‌های زیر امضا شود:
+فایل خروجی CI با نام `HellboyKeys-unsigned.ipa` در Artifactهای همان اجرای Actions قرار می‌گیرد. iOS این فایل را بدون امضا نصب نمی‌کند؛ باید با ربات `@namira_ipasign_bot` یا `zsign` با گواهی sideload، یا AltStore/SideStore/Sideloadly با Apple ID رایگان یا حساب توسعه‌دهنده امضا شود.
 
-- ربات `@namira_ipasign_bot` یا ابزار `zsign` با گواهی و پروفایل sideload؛
-- AltStore، SideStore یا Sideloadly با Apple ID رایگان یا حساب توسعه‌دهنده.
-
-نکته‌های مهم:
-
-- در این IPA سه باندل وجود دارد: برنامهٔ اصلی `ir.kalaqertas.hellboykeys`، کیبورد `ir.kalaqertas.hellboykeys.keyboard` و لایو آیلند `ir.kalaqertas.hellboykeys.liveisland`. ابزار امضا باید هر سه افزونهٔ داخل `PlugIns` را با پروفایل سازگار امضا کند. اگر ربات امضا فقط باندل اصلی را امضا کند، کیبورد و ویجت روی آیفون اجرا نمی‌شوند.
-- هیچ App Group یا entitlement ویژه‌ای لازم نیست؛ به همین دلیل این معماری برای امضای شخصی و `zsign` ساده‌تر است.
-- بعد از نصب، کیبورد را از مسیر «تنظیمات ← عمومی ← کیبورد ← کیبوردها ← افزودن کیبورد جدید ← HellboyKeys» اضافه کنید و **Allow Full Access** را روشن کنید. بدون دسترسی کامل، ارتباط داخلی با برنامه، چسباندن کلیپ‌بورد و باز کردن برنامه از کیبورد کار نمی‌کند.
-- با Apple ID رایگان، امضا بعد از ۷ روز منقضی می‌شود و باید دوباره امضا شود.
-- برنامه برای فعال ماندن میکروفون در پس‌زمینه از حالت پس‌زمینهٔ `audio` استفاده می‌کند؛ نشانگر نارنجی میکروفون iOS طبیعی است. اگر iOS برنامه را معلق کند، دوباره برنامه را باز کنید و جلسهٔ صوتی را روشن کنید.
-- لایو آیلند در تنظیمات iOS قابل خاموش کردن است و Dynamic Island فقط روی مدل‌های دارای Dynamic Island نمایش داده می‌شود.
+- سه باندل باید امضا شوند: برنامهٔ اصلی `ir.kalaqertas.hellboykeys`، کیبورد `ir.kalaqertas.hellboykeys.keyboard` و لایو آیلند `ir.kalaqertas.hellboykeys.liveisland`.
+- هیچ App Group یا entitlement ویژه‌ای لازم نیست.
+- بعد از نصب، کیبورد را از «تنظیمات ← عمومی ← کیبورد ← کیبوردها ← افزودن کیبورد جدید ← HellboyKeys» اضافه کنید و **Allow Full Access** را روشن کنید.
+- با Apple ID رایگان، امضا بعد از ۷ روز منقضی می‌شود.
 
 ## ساختار پروژه
 
 ```text
 HellboyKeys/
-├── project.yml                         # XcodeGen، سه تارگت
+├── project.yml                         # XcodeGen، سه تارگت + لینک استاتیک tinyasr
 ├── Shared/
-│   ├── HellboyTheme.swift              # تم زغالی #111518 و نارنجی #FF7A18
-│   ├── HellboyFlowIPC.swift            # نام‌های Darwin notification و پورت 48231
+│   ├── HellboyTheme.swift              # پالت زغالی/نارنجی + سطوح کلید
+│   ├── HellboyFlowIPC.swift            # Darwin notification ها و پورت 48231
 │   ├── HellboyVoiceActivityAttributes.swift
-│   ├── KeyboardLayoutData.swift        # منبع مشترک چیدمان فارسی و انگلیسی
-│   └── SpeechEngine.swift              # پروتکل موتور صوت + جایگزین صادقانهٔ فاز ۱
-├── HellboyKeysApp/                     # برنامهٔ SwiftUI: جلسهٔ صوتی، پیش‌نمایش، تنظیمات
-├── HellboyKeyboardExtension/           # کیبورد UIKit
+│   ├── KeyboardLayoutData.swift        # چیدمان فارسی/انگلیسی/علامت/ایموجی
+│   ├── KeyboardSettings.swift          # مدل تنظیمات مشترک + ذخیره‌سازی JSON
+│   └── SpeechEngine.swift              # پروتکل موتور صوت + خطاهای نوع‌دار
+├── HellboyKeysApp/
+│   ├── TinyASREngine.swift             # پل Swift به tinyasr (en-fa + Silero VAD)
+│   ├── HellboyKeysApp-Bridging-Header.h
+│   ├── SettingsView.swift              # تنظیمات کامل + پیش‌نمایش زنده
+│   ├── LayoutPreviewView.swift         # KeyboardMiniPreview مشترک
+│   ├── VoiceCoordinator.swift / AudioCapture.swift / LocalResultServer.swift
+│   └── HomeView.swift / OnboardingView.swift / Components.swift
+├── HellboyKeyboardExtension/
+│   ├── KeyboardViewController.swift    # کیبورد: touchDown، نوار ابزار، پنل سریع
+│   ├── KeyboardKeyButton.swift         # کلید بومی‌مانند با سایه و حاشیه
+│   ├── SpaceKeyControl.swift           # فاصله + کشیدن نشانگر
+│   ├── KeycapPopupView.swift           # پاپ‌آپ مشترک + لرزش آماده
+│   ├── QuickSettingsPanel.swift        # تنظیمات سریع داخل کیبورد
+│   ├── ResultClient.swift / SettingsClient.swift
 ├── HellboyLiveIslandExtension/         # ActivityKit / Dynamic Island
-├── design/tokens.json                  # توکن‌های رنگ و نتیجهٔ WCAG AA
-├── docs/ARCHITECTURE.md                # معماری و نقشهٔ فاز ۲
+├── vendor/tinyasr/                     # سورس موتور (GPL-3.0-or-later)
+├── design/tokens.json                  # توکن‌ها و کنتراست WCAG
+├── docs/ARCHITECTURE.md
 └── .github/workflows/build-unsigned-ipa.yml
 ```
 
-## معماری در یک نگاه
+## ساخت روی مک (خلاصه)
 
-سیستم‌عامل iOS اجازهٔ دسترسی مستقیم به میکروفون را به افزونهٔ کیبورد نمی‌دهد. در HellboyKeys برنامهٔ میزبان میکروفون را در اختیار دارد و کیبورد فقط با Darwin notification سیگنال `start`، `stop` یا `cancel` می‌فرستد. برنامه صدا را ضبط می‌کند، جواب را در سرور داخلی `127.0.0.1:48231` می‌گذارد و با `done` یا `fail` به کیبورد خبر می‌دهد؛ کیبورد متن را با یک درخواست TCP محلی می‌گیرد و در محل نشانگر درج می‌کند. جزئیات، جدول سیگنال‌ها، محدودیت‌های امنیتی و نقشهٔ دقیق فاز ۲ در [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) آمده است.
-
-## مجوز
-
-کد فاز ۱ با مجوز **MIT** منتشر می‌شود؛ چون هیچ کدی از موتور `tinyasr` در آن لینک نشده است. اگر در فاز ۲ موتور `tinyasr` یا مدل‌های TZF7 با مجوز GPL-3.0-or-later اضافه شوند، نسخهٔ توزیعی ترکیبی باید تحت **GPL-3.0-or-later** منتشر شود و کد منبع آن در دسترس قرار گیرد. موتور `WhisperKit` جایگزین با مجوز MIT است، ولی حجم مدل و کیفیت فارسی آن باید جدا ارزیابی شود. مرجع حقوقی مراجع بررسی‌شده در [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) آمده است.
-
-## مراجع بررسی‌شده (بدون کپی کد در فاز ۱)
-
-| مخزن | وضعیت | مجوز | آخرین کامیت | استفاده در فاز ۱ |
-| --- | --- | --- | --- | --- |
-| `aminghaseminia/telegram-offline-asr-tinyasr` | موجود، عمومی | GPL-3.0 | `3b29a48` (۲۰۲۶-۱۲-۰۸) | فقط بررسی نقشهٔ فاز ۲ |
-| `ampl0/persian-offline-stt` | موجود، عمومی | MIT برای کد، همراه با هشدار باینری/مدل اختصاصی تلگرام | `5afa5e1` (۲۰۲۶-۱۱-۲۶) | بررسی مدل‌ها و JNI اندروید، غیرقابل استفادهٔ مستقیم در iOS |
-| `davidcjw/voicekeys` | موجود، عمومی | MIT | `0538596` (۲۰۲۶-۰۶-۲۶) | الهام و اقتباس از الگوی Darwin + loopback |
-| `getdictus/dictus-ios` | موجود، عمومی | MIT | `caae337` (۲۰۲۶-۱۲-۰۷) | فقط مرجع UI؛ حجم مخزن حدود ۲٫۱ گیگابایت است |
-
-## English summary
-
-HellboyKeys is an unsigned iOS keyboard project for Persian and English with a Hellboy theme (charcoal `#111518`, orange `#FF7A18`). Phase 1 ships a working `UIInputViewController` keyboard (Persian/English layouts, ZWNJ key, number row, spacebar cursor drag, clipboard paste strip, placeholder suggestion bar, high-contrast mic button), a SwiftUI host app that owns the microphone and speaks to the keyboard through Darwin notifications plus a loopback-only TCP server (`127.0.0.1:48231`) without App Groups, and an ActivityKit Live Activity / Dynamic Island extension. Speech recognition is intentionally a stub in Phase 1: the app records 16 kHz mono audio and runs the full IPC path, but inserts no fabricated transcript. Phase 2 will link the GPL-3.0-or-later `tinyasr` `en-fa` model through a C/XCFramework bridge behind `SpeechEngineProtocol`, with WhisperKit (MIT) as the fallback. The repository is MIT for Phase 1 and must move to GPL-3.0-or-later if GPL engine code or models are linked. A GitHub Actions workflow on `macos-15-intel` builds `HellboyKeys-unsigned.ipa`; the unsigned IPA still requires signing (zsign, `@namira_ipasign_bot`, AltStore/Sideloadly) and all three nested bundles must be signed with matching profiles.
+CI این کارها را انجام می‌دهد: ساخت `libtinyasr.a` برای `aarch64-apple-ios`، دانلود و بررسی SHA-256 مدل‌ها به `VendoredModels/`، اجرای `xcodegen generate`، ساخت Release بدون امضا، بررسی سمبل‌ها و مدل‌ها، و بسته‌بندی IPA. برای ساخت محلی به همین ترتیب عمل کنید؛ جزئیات دقیق در `.github/workflows/build-unsigned-ipa.yml` و [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) آمده است.

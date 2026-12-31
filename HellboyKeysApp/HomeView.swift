@@ -30,8 +30,7 @@ struct HomeView: View {
                     .foregroundColor(HellboyTheme.text)
                 Text("کیبورد فارسی و انگلیسی")
                     .font(.system(size: 13))
-                    .foregroundColor(HellboyTheme.textMuted)
-            }
+                    .foregroundColor(HellboyTheme.textMuted)            }
             Spacer()
         }
     }
@@ -94,7 +93,7 @@ struct HomeView: View {
                 Text(voice.engineName)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(HellboyTheme.accent)
-                Text("در فاز ۱ ضبط صدا، ارسال سیگنال کیبورد، لایو آیلند و مسیر رفت‌وبرگشت داخلی کار می‌کنند؛ ولی هیچ متنی ساختگی درج نمی‌شود. موتور آفلاین tinyasr در فاز ۲ به همین پروتکل وصل می‌شود.")
+                Text("موتور آفلاین tinyasr با مدل en-fa (فارسی و انگلیسی) داخل برنامه لینک شده و مدل و Silero VAD همراه بسته‌اند. رونویسی کاملاً روی گوشی انجام می‌شود و هیچ صدایی به اینترنت نمی‌رود؛ اگر صدایی تشخیص داده نشود یا خطایی رخ دهد، هیچ متن ساختگی درج نمی‌شود.")
                     .font(.system(size: 13))
                     .foregroundColor(HellboyTheme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -116,7 +115,7 @@ struct HomeView: View {
                     .font(.system(size: 17, weight: .bold))
                     .foregroundColor(HellboyTheme.text)
                 if voice.lastTranscript.isEmpty {
-                    Text("هنوز متنی تولید نشده است. در فاز ۲ متن تشخیص‌داده‌شده اینجا و در کیبورد نمایش داده می‌شود.")
+                    Text("هنوز متنی تولید نشده است. بعد از ضبط، متن تشخیص‌داده‌شده اینجا نمایش داده می‌شود و در کیبورد درج می‌شود.")
                         .font(.system(size: 13))
                         .foregroundColor(HellboyTheme.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -140,7 +139,7 @@ struct HomeView: View {
                 instructionRow(icon: "1.circle.fill", text: "در هر برنامه‌ای کیبورد HellboyKeys را انتخاب کن.")
                 instructionRow(icon: "2.circle.fill", text: "دکمهٔ نارنجی میکروفون را بزن؛ ضبط در برنامه شروع می‌شود.")
                 instructionRow(icon: "3.circle.fill", text: "دوباره میکروفون را بزن تا ضبط تمام شود و متن برگردد.")
-                Text("نشانگر نارنجی میکروفون iOS طبیعی است: iOS اجازهٔ دسترسی مستقیم به میکروفون را به افزونهٔ کیبورد نمی‌دهد، پس میکروفون در برنامهٔ میزبان روشن می‌ماند.")
+                Text("نشانگر نارنجی میکروفون iOS طبیعی است: iOS اجازهٔ دسترسی مستقیم به میکروفون را به افزونهٔ کیبورد نمی‌دهد، پس میکروفون در برنامهٔ میزبان روشن می‌ماند. صدا فقط در حافظهٔ برنامه ضبط و بعد از رونویسی دور ریخته می‌شود.")
                     .font(.system(size: 12))
                     .foregroundColor(HellboyTheme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)

@@ -15,6 +15,10 @@ enum HellboyFlowIPC {
     static let fail = "ir.kalaqertas.hellboykeys.voice.fail"         // app -> keyboard: error ready
     static let ping = "ir.kalaqertas.hellboykeys.voice.ping"         // keyboard -> app: is the session live?
     static let pong = "ir.kalaqertas.hellboykeys.voice.pong"         // app -> keyboard: yes, session is live
+
+    // Plain-text requests the keyboard sends to the loopback server before reading.
+    static let resultRequest = "GET_RESULT"
+    static let settingsRequest = "GET_SETTINGS"
 }
 
 /// Darwin notification center wrapper shared by the app and keyboard extension.

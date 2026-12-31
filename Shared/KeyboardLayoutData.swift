@@ -19,9 +19,10 @@ enum KeyboardLanguage: String, CaseIterable {
     }
 }
 
-enum KeyboardPage {
+enum KeyboardPage: Equatable {
     case letters
     case symbols
+    case emoji
 }
 
 enum KeyAction: Equatable {
@@ -29,6 +30,7 @@ enum KeyAction: Equatable {
     case backspace
     case shift
     case pageToggle
+    case emojiToggle
     case languageToggle
     case space
     case ret
@@ -62,6 +64,15 @@ enum KeyboardLayoutData {
 
     static let zwnj = "\u{200C}"
 
+    /// Curated Gboard-style emoji grid: 5 rows × 8 columns.
+    static let emojiRows: [[String]] = [
+        ["😀", "😃", "😄", "😁", "😆", "😅", "😂", "🙂"],
+        ["🙃", "😉", "😊", "😇", "🥰", "😍", "😘", "😋"],
+        ["😎", "🤩", "🥳", "🤔", "🤗", "😢", "😭", "😡"],
+        ["🥺", "😴", "👍", "👏", "🙏", "👌", "🤝", "💪"],
+        ["❤️", "🧡", "🔥", "✨", "🎉", "💯", "✅", "⚡"]
+    ]
+
     static func numberRow(language: KeyboardLanguage) -> [KeySpec] {
         let digits: [String]
         switch language {
@@ -74,12 +85,27 @@ enum KeyboardLayoutData {
     }
 
     static func letterRows(language: KeyboardLanguage, page: KeyboardPage, shifted: Bool) -> [[KeySpec]] {
-        if page == .symbols {
+        switch page {
+        case .symbols:
             return [
                 symbolRow1.map { characterKey($0, idPrefix: "sym") },
                 symbolRow2.map { characterKey($0, idPrefix: "sym") },
                 symbolRow3.map { characterKey($0, idPrefix: "sym") }
             ]
+        case .emoji:
+            return emojiRows.enumerated().map { rowIndex, row in
+                row.enumerated().map { columnIndex, emoji in
+                    KeySpec(
+                        id: "emoji-\(rowIndex)-\(columnIndex)",
+                        title: emoji,
+                        systemImage: nil,
+                        action: .insert(emoji),
+                        style: .letter
+                    )
+                }
+            }
+        case .letters:
+            break
         }
 
         switch language {

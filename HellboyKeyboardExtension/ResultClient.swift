@@ -39,7 +39,16 @@ enum ResultClient {
         connection.stateUpdateHandler = { state in
             switch state {
             case .ready:
-                receive()
+                connection.send(
+                    content: Data("\(HellboyFlowIPC.resultRequest)\n".utf8),
+                    completion: .contentProcessed { error in
+                        if error != nil {
+                            finish(nil)
+                        } else {
+                            receive()
+                        }
+                    }
+                )
             case .failed, .cancelled:
                 finish(nil)
             default:
