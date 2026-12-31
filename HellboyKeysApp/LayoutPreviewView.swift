@@ -21,10 +21,11 @@ struct KeyboardMiniPreview: View {
         let rowsArea = keyboardHeight - 8 - topBarHeight - (settings.clipboardStrip ? 8 : 4) - clipboardHeight
         let total = max(rowsArea - 42, 80)
         let count = CGFloat(dataRowCount)
-        var unit = (total - 8 * count) / 3.72
+        let sumUnits: CGFloat = settings.showNumberRow ? 3.72 : 3
+        var unit = (total - 8 * count) / sumUnits
         if unit > 46 {
             unit = 46
-            let leftover = total - unit * 3.72
+            let leftover = total - unit * sumUnits
             return min(max(leftover / count, 8), 18)
         }
         return 8
@@ -35,7 +36,8 @@ struct KeyboardMiniPreview: View {
         let total = max(rowsArea - 42, 80)
         let count = CGFloat(dataRowCount)
         let spacing = rowSpacing
-        var unit = (total - spacing * count) / 3.72
+        let sumUnits: CGFloat = settings.showNumberRow ? 3.72 : 3
+        var unit = (total - spacing * count) / sumUnits
         if unit > 46 { unit = 46 }
         return min(max(unit, 24), 46)
     }
