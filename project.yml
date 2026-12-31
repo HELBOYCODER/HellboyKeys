@@ -1,0 +1,103 @@
+name: HellboyKeys
+
+options:
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "16.2"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    IPHONEOS_DEPLOYMENT_TARGET: "16.2"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CLANG_ANALYZER_NONNULL: YES
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+
+targets:
+  HellboyKeysApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: HellboyKeysApp
+        excludes:
+          - "Info.plist"
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ir.kalaqertas.hellboykeys
+        PRODUCT_NAME: HellboyKeysApp
+        INFOPLIST_FILE: HellboyKeysApp/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    dependencies:
+      - target: HellboyKeyboardExtension
+        embed: true
+      - target: HellboyLiveIslandExtension
+        embed: true
+
+  HellboyKeyboardExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HellboyKeyboardExtension
+        excludes:
+          - "Info.plist"
+      - path: Shared/HellboyTheme.swift
+      - path: Shared/HellboyFlowIPC.swift
+      - path: Shared/KeyboardLayoutData.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ir.kalaqertas.hellboykeys.keyboard
+        PRODUCT_NAME: HellboyKeyboardExtension
+        INFOPLIST_FILE: HellboyKeyboardExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+
+  HellboyLiveIslandExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HellboyLiveIslandExtension
+        excludes:
+          - "Info.plist"
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ir.kalaqertas.hellboykeys.liveisland
+        PRODUCT_NAME: HellboyLiveIslandExtension
+        INFOPLIST_FILE: HellboyLiveIslandExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+
+schemes:
+  HellboyKeysApp:
+    build:
+      targets:
+        HellboyKeysApp: all
+        HellboyKeyboardExtension: all
+        HellboyLiveIslandExtension: all
+    run:
+      config: Debug
+    archive:
+      config: Release
