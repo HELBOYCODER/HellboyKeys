@@ -31,7 +31,7 @@ def main():
                 full = os.path.join(dirpath, fn)
                 rel = os.path.relpath(full, assets_dir).replace(os.sep, "/")
                 with open(full, "rb") as f:
-                    zout.writestr("assets/" + rel, f.read(), compresslevel=6)
+                    zout.writestr("assets/" + rel, f.read(), compresslevel=9)
     print("packed", out_apk, "%.1f MB" % (os.path.getsize(out_apk) / 1e6))
 
 if __name__ == "__main__":
