@@ -599,7 +599,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func playKeyFeedback() {
         if settings.hapticEnabled {
-            haptics.keyTap(intensity: settings.hapticIntensity)
+            haptics.keyTap(intensity: settings.haptic)
         }
         if settings.keyClickSound {
             UIDevice.current.playInputClick()
